@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>랜덤 학생 선발 프로그램</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 스크롤바 커스텀 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-2xl w-full bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- 헤더 영역 -->
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-bold mb-2">🎲 랜덤 학생 선발 프로그램</h1>
+            <p class="text-blue-100 text-sm">스프레드시트의 명단을 복사하여 붙여넣고 인원을 선택하세요.</p>
+        </div>
+
+        <!-- 메인 콘텐츠 영역 -->
+        <div class="p-6 md:p-8 space-y-6">
+            
+            <!-- 입력 영역 -->
+            <div>
+                <label for="student-list" class="block text-sm font-medium text-gray-700 mb-1">학생 명단 입력 (학번 이름)</label>
+                <p class="text-xs text-gray-500 mb-2">엑셀이나 스프레드시트에서 복사하여 그대로 붙여넣기 하시면 됩니다. (줄바꿈으로 구분)</p>
+                <textarea 
+                    id="student-list" 
+                    rows="8" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow resize-none"
+                ></textarea>
+            </div>
+
+            <!-- 컨트롤 영역 -->
+            <div class="flex flex-col sm:flex-row gap-4 items-end">
+                <div class="w-full sm:w-1/2">
+                    <label for="select-count" class="block text-sm font-medium text-gray-700 mb-1">선발 인원</label>
+                    <input 
+                        type="number" 
+                        id="select-count" 
+                        min="1" 
+                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow"
+                    >
+                </div>
+                <button 
+                    id="draw-btn"
+                    class="w-full sm:w-1/2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors duration-200 flex justify-center items-center shadow-md hover:shadow-lg"
+                >
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    선발하기
+                </button>
+            </div>
+
+            <!-- 알림 메시지 영역 -->
+            <div id="alert-message" class="hidden rounded-lg p-4 text-sm font-medium"></div>
+
+            <!-- 결과 영역 -->
+            <div id="result-section" class="hidden mt-8 pt-6 border-t border-gray-200">
+                <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center justify-between">
+                    <span>🎉 선발 결과</span>
+                    <span id="result-count" class="text-sm font-normal text-blue-600 bg-blue-100 px-3 py-1 rounded-full"></span>
+                </h2>
+                <div id="result-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- 결과가 여기에 동적으로 추가됩니다 -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const drawBtn = document.getElementById('draw-btn');
+            const studentListInput = document.getElementById('student-list');
+            const selectCountInput = document.getElementById('select-count');
+            const resultSection = document.getElementById('result-section');
+            const resultList = document.getElementById('result-list');
+            const resultCountInfo = document.getElementById('result-count');
+            const alertMessage = document.getElementById('alert-message');
+
+            // 알림 메시지 표시 함수
+            function showAlert(message, isError = true) {
+                alertMessage.textContent = message;
+                alertMessage.className = `p-4 rounded-lg text-sm font-medium mb-4 ${
+                    isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+                }`;
+                alertMessage.classList.remove('hidden');
+                
+                // 3초 후 알림 숨기기
+                setTimeout(() => {
+                    alertMessage.classList.add('hidden');
+                }, 3000);
+            }
+
+            // 배열 셔플 함수 (Fisher-Yates 알고리즘)
+            function shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            // 선발 버튼 클릭 이벤트
+            drawBtn.addEventListener('click', () => {
+                // 1. 입력값 가져오기 및 전처리
+                const rawText = studentListInput.value;
+                const selectCountStr = selectCountInput.value;
+
+                // 줄바꿈으로 나누고, 각 줄의 앞뒤 공백 제거 및 빈 줄 제거
+                // 엑셀에서 복사 시 탭(\t)으로 띄어쓰기가 되므로 보기 좋게 일반 띄어쓰기로 변환
+                let students = rawText.split('\n')
+                    .map(line => line.trim().replace(/\t/g, '  '))
+                    .filter(line => line !== '');
+
+                // 2. 유효성 검사
+                if (students.length === 0) {
+                    showAlert('학생 명단을 입력해주세요.');
+                    return;
+                }
+
+                const selectCount = parseInt(selectCountStr, 10);
+                if (isNaN(selectCount) || selectCount <= 0) {
+                    showAlert('선발 인원을 올바르게 입력해주세요 (1명 이상).');
+                    return;
+                }
+
+                if (selectCount > students.length) {
+                    showAlert(`입력된 학생 수(${students.length}명)보다 선발 인원이 많습니다.`);
+                    return;
+                }
+
+                // 3. 랜덤 선발 로직
+                // 배열을 복사한 후 섞기
+                const shuffledStudents = shuffleArray([...students]);
+                // 원하는 인원만큼 잘라내기
+                const selectedStudents = shuffledStudents.slice(0, selectCount);
+
+                // 4. 결과 화면에 표시
+                resultList.innerHTML = ''; // 기존 결과 초기화
+                resultCountInfo.textContent = `총 ${selectCount}명 선발됨`;
+
+                selectedStudents.forEach((student, index) => {
+                    // 결과를 담을 카드 UI 생성
+                    const card = document.createElement('div');
+                    card.className = 'bg-gray-50 border border-gray-200 rounded-lg p-3 flex items-center shadow-sm hover:shadow-md transition-shadow';
+                    
+                    const numberBadge = document.createElement('span');
+                    numberBadge.className = 'flex-shrink-0 w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm mr-3';
+                    numberBadge.textContent = index + 1;
+
+                    const studentInfo = document.createElement('span');
+                    studentInfo.className = 'text-gray-800 font-medium truncate';
+                    studentInfo.textContent = student;
+
+                    card.appendChild(numberBadge);
+                    card.appendChild(studentInfo);
+                    resultList.appendChild(card);
+                });
+
+                // 결과 영역 보이기 및 효과
+                resultSection.classList.remove('hidden');
+                
+                // 간단한 버튼 애니메이션
+                drawBtn.classList.add('scale-95');
+                setTimeout(() => {
+                    drawBtn.classList.remove('scale-95');
+                }, 150);
+            });
+        });
+    </script>
+</body>
+</html>
